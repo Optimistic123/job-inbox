@@ -30,7 +30,7 @@ test("authorize URL is oauth2/v2/auth with Gmail Data Access readonly scope", ()
   assert.equal(url.searchParams.get("access_type"), "offline");
   assert.equal(url.searchParams.get("code_challenge_method"), "S256");
   assert.match(url.searchParams.get("client_id") ?? "", /\.apps\.googleusercontent\.com$/);
-  const recovered = assertOauthState(grokRequest(), url.searchParams.get("state") ?? "");
+  const recovered = assertOauthState(grokRequest(), url.searchParams.get("state") ?? "", "user:test");
   assert.equal(recovered.verifier, started.cookie.verifier);
   assert.equal(recovered.viewerSub, "user:test");
 });
@@ -47,9 +47,12 @@ test("callback handoff is 200 HTML with a relative URL and no Location header", 
   assert.doesNotMatch(html, /myaccount/);
 });
 
-test("encrypted oauth state does not need the PKCE cookie on Google return", () => {
+test("encrypted oauth state requires a matching signed-in viewer", () => {
   const started = startOauth(grokRequest(), "user:test");
+  const state = new URL(started.url).searchParams.get("state") ?? "";
   const bare = new Request("https://job-inbox.apps.grok.bot/api/auth/google/callback");
-  const recovered = assertOauthState(bare, new URL(started.url).searchParams.get("state") ?? "");
+  const recovered = assertOauthState(bare, state, "user:test");
   assert.equal(recovered.viewerSub, "user:test");
+  assert.throws(() => assertOauthState(bare, state, "user:other"));
+  assert.throws(() => assertOauthState(bare, state, ""));
 });

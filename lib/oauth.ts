@@ -103,23 +103,21 @@ function unpackState(state: string): PackedState | null {
   }
 }
 
-export function assertOauthState(request: Request, state: string, viewerSub?: string): StoredOauth {
+export function assertOauthState(request: Request, state: string, viewerSub: string): StoredOauth {
+  if (!viewerSub) throw new Error("unauthorized");
   const packed = state ? unpackState(state) : null;
   if (packed) {
-    if (viewerSub && !safeEqual(packed.s, viewerSub)) throw new Error("invalid_state");
-    return { state, verifier: packed.v, viewerSub: packed.s };
+    if (!safeEqual(packed.s, viewerSub)) throw new Error("invalid_state");
+    return { state, verifier: packed.v, viewerSub };
   }
   const stored = readOauthCookie(request);
   if (!stored || !state || !safeEqual(stored.state, state)) {
     throw new Error("invalid_state");
   }
-  if (viewerSub && stored.viewerSub && !safeEqual(stored.viewerSub, viewerSub)) {
+  if (!stored.viewerSub || !safeEqual(stored.viewerSub, viewerSub)) {
     throw new Error("invalid_state");
   }
-  return {
-    ...stored,
-    viewerSub: stored.viewerSub || viewerSub || "",
-  };
+  return { ...stored, viewerSub };
 }
 
 /** 200 HTML, relative URL, no Location — the private-app gate rewrites 302 Location. */
