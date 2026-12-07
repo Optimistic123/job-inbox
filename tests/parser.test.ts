@@ -11,6 +11,7 @@ test("parses mock LinkedIn job-alert HTML into four roles", () => {
   assert.match(jobs[0]?.location ?? "", /Bengaluru/);
   assert.equal(jobs[1]?.remote, true);
   assert.equal(jobs[2]?.relocation, true);
+  assert.equal(jobs[2]?.relocationAbroad, true);
   assert.ok(jobs.every((job) => job.url.startsWith("https://www.linkedin.com/jobs/view/")));
   assert.ok(jobs.every((job) => !/javascript:|data:/i.test(job.url)));
 });

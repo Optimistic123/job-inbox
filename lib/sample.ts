@@ -1,3 +1,5 @@
+import type { Application } from "./applications";
+import { decorateJob } from "./decorate";
 import { parseLinkedInAlert } from "./parser";
 import { scoreJob } from "./rank";
 import type { DashboardJob, MailInput } from "./types";
@@ -38,21 +40,27 @@ export const SAMPLE_ALERTS: MailInput[] = [
   },
 ];
 
-export function sampleJobs(): DashboardJob[] {
+export function sampleJobs(applications: Application[] = []): DashboardJob[] {
   const parsed = SAMPLE_ALERTS.flatMap((mail) => parseLinkedInAlert(mail));
   return parsed
-    .map((job) => ({
-      id: `sample:${job.sourceMessageId}`,
-      title: job.title,
-      company: job.company,
-      location: job.location,
-      url: job.url,
-      remote: job.remote,
-      relocation: job.relocation,
-      skills: job.skills,
-      titleSignals: job.titleSignals,
-      score: scoreJob(job),
-      sample: true,
-    }))
-    .sort((a, b) => b.score - a.score);
+    .map((job) =>
+      decorateJob(
+        {
+          id: `sample:${job.sourceMessageId}`,
+          title: job.title,
+          company: job.company,
+          location: job.location,
+          url: job.url,
+          remote: job.remote,
+          relocation: job.relocation,
+          relocationAbroad: job.relocationAbroad,
+          skills: job.skills,
+          titleSignals: job.titleSignals,
+          score: scoreJob(job),
+          sample: true,
+        },
+        applications,
+      ),
+    )
+    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
 }

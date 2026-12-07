@@ -27,8 +27,9 @@ export function scoreJob(job: ParsedJob): number {
 
   if (loc.includes("bengaluru") || loc.includes("bangalore")) score += 12;
   else if (loc.includes("india") || loc.includes("hyderabad")) score += 4;
-  if (job.remote) score += 5;
-  if (job.relocation) score -= 2;
+  if (job.remote) score += 14;
+  if (job.relocationAbroad) score += 12;
+  else if (job.relocation) score += 3;
 
   return Math.max(1, Math.min(99, score));
 }

@@ -1,3 +1,7 @@
+import type { JobFit } from "./fit";
+
+export type { JobFit };
+
 export type ParsedJob = {
   title: string;
   company: string;
@@ -5,6 +9,7 @@ export type ParsedJob = {
   url: string;
   remote: boolean;
   relocation: boolean;
+  relocationAbroad: boolean;
   skills: string[];
   titleSignals: string[];
   sourceMessageId: string;
@@ -28,12 +33,18 @@ export type DashboardJob = {
   company: string;
   location: string;
   url: string;
+  applyUrl: string;
   remote: boolean;
   relocation: boolean;
+  relocationAbroad: boolean;
+  fit: JobFit;
+  matchesFit: boolean;
   skills: string[];
   titleSignals: string[];
   score: number;
   sample: boolean;
+  appliedAt: string | null;
+  coverDraft: string;
 };
 
 export type DashboardData = {
@@ -55,5 +66,7 @@ export type DashboardData = {
     roles: number;
     remote: number;
     relocation: number;
+    fit: number;
+    applied: number;
   };
 };

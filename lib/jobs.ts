@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+import { decorateJob } from "./decorate";
 import { sql } from "./db";
 import { scoreJob } from "./rank";
+import type { Application } from "./applications";
 import type { DashboardJob, ParsedJob } from "./types";
 
 type JobRow = {
@@ -58,22 +60,31 @@ export async function replaceJobs(viewerSub: string, jobs: ParsedJob[]): Promise
   }
 }
 
-export async function listStoredJobs(viewerSub: string): Promise<DashboardJob[]> {
+export async function listStoredJobs(
+  viewerSub: string,
+  applications: Application[] = [],
+): Promise<DashboardJob[]> {
   const rows = await sql<JobRow>(
     "select id, title, company, location, url, remote, relocation, skills_json, title_signals_json, score from jobs where viewer_sub = $1 order by score desc, title asc",
     [viewerSub],
   );
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    company: row.company,
-    location: row.location,
-    url: row.url,
-    remote: Boolean(row.remote),
-    relocation: Boolean(row.relocation),
-    skills: parseJsonArray(row.skills_json),
-    titleSignals: parseJsonArray(row.title_signals_json),
-    score: row.score,
-    sample: false,
-  }));
+  return rows.map((row) =>
+    decorateJob(
+      {
+        id: row.id,
+        title: row.title,
+        company: row.company,
+        location: row.location,
+        url: row.url,
+        remote: Boolean(row.remote),
+        relocation: Boolean(row.relocation),
+        relocationAbroad: false,
+        skills: parseJsonArray(row.skills_json),
+        titleSignals: parseJsonArray(row.title_signals_json),
+        score: row.score,
+        sample: false,
+      },
+      applications,
+    ),
+  );
 }

@@ -1,3 +1,4 @@
+import { classifyFit } from "./fit";
 import { SKILL_ALIASES, RESUME } from "./resume";
 import type { MailInput, ParsedJob } from "./types";
 import { safeJobUrl } from "./urls";
@@ -114,14 +115,6 @@ function parseLocationCompany(block: string): { company: string; location: strin
   return { company, location };
 }
 
-function flagsFrom(location: string, title: string): { remote: boolean; relocation: boolean } {
-  const hay = `${location} ${title}`.toLowerCase();
-  return {
-    remote: /\bremote\b/.test(hay),
-    relocation: /\breloc/.test(hay),
-  };
-}
-
 function toJob(
   title: string,
   company: string,
@@ -131,14 +124,15 @@ function toJob(
 ): ParsedJob | null {
   const cleanTitle = title.replace(/\s+/g, " ").trim();
   if (!cleanTitle || !looksLikeTitle(cleanTitle)) return null;
-  const { remote, relocation } = flagsFrom(location, cleanTitle);
+  const flags = classifyFit(location, cleanTitle, company);
   return {
     title: cleanTitle,
     company: company.replace(/\s+/g, " ").trim(),
     location: location.replace(/\s+/g, " ").trim(),
     url,
-    remote,
-    relocation,
+    remote: flags.remote,
+    relocation: flags.relocation,
+    relocationAbroad: flags.relocationAbroad,
     skills: extractSkills(`${cleanTitle} ${location} ${company}`),
     titleSignals: extractTitleSignals(cleanTitle),
     sourceMessageId,
