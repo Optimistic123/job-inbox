@@ -14,8 +14,11 @@ export function oauthConfigured(): boolean {
   return Boolean(clientId() && clientSecret());
 }
 
+/** Google Cloud Console → Data Access scope (Gmail API, read-only). */
+export const GMAIL_DATA_ACCESS_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+
 export function gmailScope(): string {
-  return "https://www.googleapis.com/auth/gmail.readonly";
+  return GMAIL_DATA_ACCESS_SCOPE;
 }
 
 export function isGoogleWebClientId(value: string): boolean {

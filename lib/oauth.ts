@@ -1,7 +1,7 @@
 import { clientId, clientSecret, gmailScope, oauthConfigured } from "./config";
 import { decryptString, encryptString, encryptionConfigured, randomToken, safeEqual, sha256Base64Url } from "./crypto";
 import { sql } from "./db";
-import { oauthCallbackUri, requestOrigin } from "./urls";
+import { appHandoffPath, isAppHandoffPath, oauthCallbackUri, requestOrigin } from "./urls";
 
 const STATE_COOKIE = "job_inbox_oauth";
 const COOKIE_MAX_AGE = 600;
@@ -9,6 +9,13 @@ const COOKIE_MAX_AGE = 600;
 type StoredOauth = {
   state: string;
   verifier: string;
+  viewerSub: string;
+};
+
+type PackedState = {
+  v: string;
+  s: string;
+  e: number;
 };
 
 type TokenSet = {
@@ -21,7 +28,10 @@ type TokenSet = {
 };
 
 function cookieBase(secure: boolean): string {
-  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}${secure ? "; Secure" : ""}`;
+  if (secure) {
+    return `Path=/; HttpOnly; SameSite=None; Secure; Max-Age=${COOKIE_MAX_AGE}`;
+  }
+  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`;
 }
 
 export function redirectUri(request: Request): string {
@@ -35,7 +45,7 @@ export function readOauthCookie(request: Request): StoredOauth | null {
   try {
     const parsed = JSON.parse(Buffer.from(match[1], "base64url").toString("utf8")) as StoredOauth;
     if (!parsed.state || !parsed.verifier) return null;
-    return parsed;
+    return { ...parsed, viewerSub: parsed.viewerSub || "" };
   } catch {
     return null;
   }
@@ -43,18 +53,29 @@ export function readOauthCookie(request: Request): StoredOauth | null {
 
 export function oauthCookieHeader(value: StoredOauth | null, request: Request): string {
   const secure = requestOrigin(request).startsWith("https://");
-  if (!value) return `${STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  if (!value) {
+    const clear = secure
+      ? `${STATE_COOKIE}=; Path=/; HttpOnly; SameSite=None; Secure; Max-Age=0`
+      : `${STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+    return clear;
+  }
   const encoded = Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
   return `${STATE_COOKIE}=${encoded}; ${cookieBase(secure)}`;
 }
 
-export function startOauth(request: Request): { url: string; cookie: StoredOauth } {
-  if (!oauthConfigured()) throw new Error("oauth_unconfigured");
-  const state = randomToken(24);
-  const verifier = randomToken(32);
-  const challenge = sha256Base64Url(verifier);
+export function startOauth(request: Request, viewerSub: string): { url: string; cookie: StoredOauth } {
+  if (!oauthConfigured() || !encryptionConfigured()) throw new Error("oauth_unconfigured");
   const id = clientId();
   if (!id) throw new Error("oauth_unconfigured");
+  if (!viewerSub) throw new Error("oauth_unconfigured");
+  const verifier = randomToken(32);
+  const challenge = sha256Base64Url(verifier);
+  const packed: PackedState = {
+    v: verifier,
+    s: viewerSub,
+    e: Date.now() + COOKIE_MAX_AGE * 1000,
+  };
+  const state = encryptString(JSON.stringify(packed));
   const params = new URLSearchParams({
     client_id: id,
     redirect_uri: redirectUri(request),
@@ -68,16 +89,66 @@ export function startOauth(request: Request): { url: string; cookie: StoredOauth
   });
   return {
     url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
-    cookie: { state, verifier },
+    cookie: { state, verifier, viewerSub },
   };
 }
 
-export function assertOauthState(request: Request, state: string): StoredOauth {
+function unpackState(state: string): PackedState | null {
+  try {
+    const packed = JSON.parse(decryptString(state)) as PackedState;
+    if (!packed.v || !packed.s || packed.e < Date.now()) return null;
+    return packed;
+  } catch {
+    return null;
+  }
+}
+
+export function assertOauthState(request: Request, state: string, viewerSub?: string): StoredOauth {
+  const packed = state ? unpackState(state) : null;
+  if (packed) {
+    if (viewerSub && !safeEqual(packed.s, viewerSub)) throw new Error("invalid_state");
+    return { state, verifier: packed.v, viewerSub: packed.s };
+  }
   const stored = readOauthCookie(request);
   if (!stored || !state || !safeEqual(stored.state, state)) {
     throw new Error("invalid_state");
   }
-  return stored;
+  if (viewerSub && stored.viewerSub && !safeEqual(stored.viewerSub, viewerSub)) {
+    throw new Error("invalid_state");
+  }
+  return {
+    ...stored,
+    viewerSub: stored.viewerSub || viewerSub || "",
+  };
+}
+
+/** 200 HTML, relative URL, no Location — the private-app gate rewrites 302 Location. */
+export function oauthHandoffResponse(reasonOrPath: string, cookie?: string): Response {
+  const path = reasonOrPath.startsWith("/") ? reasonOrPath : appHandoffPath(reasonOrPath);
+  const safePath = isAppHandoffPath(path) ? path : appHandoffPath("oauth_error");
+  const safe = JSON.stringify(safePath);
+  const escaped = safePath.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+  });
+  if (cookie) headers.set("set-cookie", cookie);
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta http-equiv="refresh" content="0;url=${escaped}"/>
+  <title>Job Inbox</title>
+</head>
+<body>
+  <p>Returning to Job Inbox…</p>
+  <p><a href="${escaped}">Continue</a></p>
+  <script>location.replace(${safe});</script>
+</body>
+</html>`,
+    { status: 200, headers },
+  );
 }
 
 async function tokenRequest(body: URLSearchParams): Promise<TokenSet> {
@@ -177,4 +248,3 @@ export async function fetchGmailEmail(accessToken: string): Promise<string> {
   const body = (await response.json()) as { emailAddress?: string };
   return body.emailAddress || "";
 }
-

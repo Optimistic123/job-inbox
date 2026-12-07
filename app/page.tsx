@@ -1,13 +1,26 @@
 import { headers } from "next/headers";
+import { encryptionConfigured, oauthConfigured } from "../lib/config";
 import { loadDashboard } from "../lib/dashboard";
-import { getIdentity } from "../lib/viewer";
+import { startOauth } from "../lib/oauth";
+import { requestFromHeaders } from "../lib/urls";
+import { getIdentity, isVerified } from "../lib/viewer";
 import { Dashboard } from "./dashboard";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page() {
-  const identity = await getIdentity(await headers());
+  const headerList = await headers();
+  const request = requestFromHeaders(headerList);
+  const identity = await getIdentity(headerList);
   const data = await loadDashboard(identity);
-  return <Dashboard initial={data} />;
+  let gmailAuthorizeUrl: string | null = null;
+  if (isVerified(identity) && oauthConfigured() && encryptionConfigured() && !data.gmail.connected) {
+    try {
+      gmailAuthorizeUrl = startOauth(request, identity.sub).url;
+    } catch {
+      gmailAuthorizeUrl = null;
+    }
+  }
+  return <Dashboard initial={data} gmailAuthorizeUrl={gmailAuthorizeUrl} />;
 }

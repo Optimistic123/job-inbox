@@ -1,7 +1,7 @@
 import { oauthConfigured } from "../../../../lib/config";
 import { encryptionConfigured } from "../../../../lib/crypto";
-import { oauthCookieHeader, startOauth } from "../../../../lib/oauth";
-import { jsonHeaders, requestOrigin } from "../../../../lib/urls";
+import { oauthCookieHeader, oauthHandoffResponse, startOauth } from "../../../../lib/oauth";
+import { jsonHeaders } from "../../../../lib/urls";
 import { requireIdentity } from "../../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
@@ -37,16 +37,12 @@ export async function GET(request: Request) {
     identity.headers.set("cache-control", "private, no-store");
     return identity;
   }
-  const origin = requestOrigin(request);
   if (!oauthConfigured() || !encryptionConfigured()) {
-    return Response.redirect(`${origin}/?gmail=need_secrets`, 302);
+    return oauthHandoffResponse("need_secrets");
   }
   try {
-    const started = startOauth(request);
-    const headers: HeadersInit = {
-      "set-cookie": oauthCookieHeader(started.cookie, request),
-      "cache-control": "private, no-store",
-    };
+    const started = startOauth(request, identity.sub);
+    const cookie = oauthCookieHeader(started.cookie, request);
     if (wantsJson(request)) {
       return Response.json(
         {
@@ -57,17 +53,18 @@ export async function GET(request: Request) {
           authorize_host: "accounts.google.com",
           authorize_path: "/o/oauth2/v2/auth",
         },
-        { headers: { ...jsonHeaders(), "set-cookie": headers["set-cookie"] as string } },
+        { headers: { ...jsonHeaders(), "set-cookie": cookie } },
       );
     }
     return new Response(interstitial(started.url), {
       status: 200,
       headers: {
-        ...headers,
+        "set-cookie": cookie,
+        "cache-control": "private, no-store",
         "content-type": "text/html; charset=utf-8",
       },
     });
   } catch {
-    return Response.redirect(`${origin}/?gmail=oauth_error`, 302);
+    return oauthHandoffResponse("oauth_error");
   }
 }

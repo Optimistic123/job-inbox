@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DashboardData } from "../lib/types";
 
 function locationSignals(job: DashboardData["jobs"][number]): string[] {
@@ -21,7 +21,13 @@ function signalLine(job: DashboardData["jobs"][number]): string {
   return bits.join(" · ");
 }
 
-export function Dashboard({ initial }: { initial: DashboardData }) {
+export function Dashboard({
+  initial,
+  gmailAuthorizeUrl = null,
+}: {
+  initial: DashboardData;
+  gmailAuthorizeUrl?: string | null;
+}) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,30 +44,15 @@ export function Dashboard({ initial }: { initial: DashboardData }) {
 
   const sampleBanner = data.source === "sample";
 
-  const connectHref = "/api/auth/google";
+  const googleAuthorize =
+    gmailAuthorizeUrl?.startsWith("https://accounts.google.com/o/oauth2/v2/auth?") ? gmailAuthorizeUrl : null;
   const primary = useMemo(() => {
-    if (data.gmail.connected) return { label: busy ? "Refreshing…" : "Refresh from Gmail", href: null, connect: false };
-    return { label: busy ? "Connecting…" : "Connect Gmail", href: connectHref, connect: true };
-  }, [busy, data.gmail.connected]);
-
-  async function connectGmail(event: MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/auth/google?format=json", {
-        headers: { accept: "application/json" },
-      });
-      const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!response.ok || !body.url?.startsWith("https://accounts.google.com/o/oauth2/v2/auth?")) {
-        throw new Error(body.error || "Could not start Gmail authorization");
-      }
-      window.location.assign(body.url);
-    } catch (err) {
-      setBusy(false);
-      setError(err instanceof Error ? err.message : "Could not start Gmail authorization");
-    }
-  }
+    if (data.gmail.connected) return { label: busy ? "Refreshing…" : "Refresh from Gmail", href: null as string | null };
+    return {
+      label: "Connect Gmail",
+      href: googleAuthorize || "/api/auth/google",
+    };
+  }, [busy, data.gmail.connected, googleAuthorize]);
 
   async function refresh() {
     setBusy(true);
@@ -93,7 +84,7 @@ export function Dashboard({ initial }: { initial: DashboardData }) {
         </div>
         <div className="actions">
           {primary.href ? (
-            <a className="btn btn-primary" href={primary.href} onClick={primary.connect ? connectGmail : undefined}>
+            <a className="btn btn-primary" href={primary.href}>
               {primary.label}
             </a>
           ) : (

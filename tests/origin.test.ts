@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { oauthCallbackUri, requestOrigin } from "../lib/urls";
+import { PUBLIC_APP_ORIGIN, PUBLIC_OAUTH_CALLBACK, oauthCallbackUri, requestOrigin } from "../lib/urls";
 
 function req(url: string, headers: Record<string, string> = {}): Request {
   return new Request(url, { headers });
@@ -55,4 +55,22 @@ test("strips a trailing slash and :443 from the public origin", () => {
     "x-forwarded-proto": "https",
   });
   assert.equal(oauthCallbackUri(request), "https://job-inbox.apps.grok.bot/api/auth/google/callback");
+});
+
+test("Google callback Referer does not become the app origin", () => {
+  const previousProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  try {
+    const request = req("https://job-inbox-abc123.vercel.app/api/auth/google/callback?code=x&state=y", {
+      host: "job-inbox-abc123.vercel.app",
+      origin: "https://accounts.google.com",
+      referer: "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
+    });
+    assert.equal(requestOrigin(request), PUBLIC_APP_ORIGIN);
+    assert.equal(oauthCallbackUri(request), PUBLIC_OAUTH_CALLBACK);
+    assert.equal(oauthCallbackUri(request), "https://job-inbox.apps.grok.bot/api/auth/google/callback");
+  } finally {
+    if (previousProd === undefined) delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    else process.env.VERCEL_PROJECT_PRODUCTION_URL = previousProd;
+  }
 });

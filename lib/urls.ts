@@ -1,5 +1,9 @@
 const JOB_HOSTS = new Set(["www.linkedin.com", "linkedin.com"]);
 
+/** Published private-app origin. Google redirect_uri must match this exactly. */
+export const PUBLIC_APP_ORIGIN = "https://job-inbox.apps.grok.bot";
+export const PUBLIC_OAUTH_CALLBACK = `${PUBLIC_APP_ORIGIN}/api/auth/google/callback`;
+
 export function safeJobUrl(raw: string): string {
   try {
     const url = new URL(raw.replace(/&amp;/g, "&"));
@@ -44,6 +48,11 @@ function isGrokAppHost(host: string): boolean {
   return stripDefaultPort(host).toLowerCase().endsWith(".apps.grok.bot");
 }
 
+function isGoogleHost(host: string): boolean {
+  const hostname = stripDefaultPort(host).split(":")[0]!.toLowerCase();
+  return hostname === "google.com" || hostname.endsWith(".google.com");
+}
+
 function productionHost(): string {
   const raw = (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "").trim();
   if (!raw) return "";
@@ -57,25 +66,18 @@ function productionHost(): string {
 
 function hostCandidate(value: string | undefined): string {
   if (!value) return "";
-  return stripDefaultPort(value.split(",")[0]!.trim());
-}
-
-function hostFromReferrer(request: Request): string {
-  const raw = firstHeader(request, "origin") || firstHeader(request, "referer");
-  if (!raw) return "";
-  try {
-    return stripDefaultPort(new URL(raw).host);
-  } catch {
-    return "";
-  }
+  const host = stripDefaultPort(value.split(",")[0]!.trim());
+  if (!host || isGoogleHost(host)) return "";
+  return host;
 }
 
 function pickPublicHost(request: Request, url: URL): string {
   const forwarded = headerParts(request, "x-forwarded-host").map(hostCandidate).filter(Boolean);
   const hostHeader = hostCandidate(firstHeader(request, "host") || url.host);
-  const referrerHost = hostFromReferrer(request);
   const prod = productionHost();
-  const candidates = [...forwarded, hostHeader, referrerHost, prod].filter(Boolean);
+  // Never use Origin/Referer: Google's callback request carries
+  // accounts.google.com, and a 302 there is rewritten to myaccount.google.com.
+  const candidates = [...forwarded, hostHeader, prod].filter(Boolean);
 
   const grok = candidates.find(isGrokAppHost);
   if (grok) return grok;
@@ -83,27 +85,51 @@ function pickPublicHost(request: Request, url: URL): string {
   const local = candidates.find(isLoopback);
   if (local) return local;
 
-  const nonVercel = candidates.find((host) => !isVercelDeployment(host));
+  const nonVercel = candidates.find((host) => !isVercelDeployment(host) && !isGoogleHost(host));
   if (nonVercel) return nonVercel;
 
-  // Never use VERCEL_URL: it is the *.vercel.app deployment host and will not
-  // match the Google-authorized https://<app>.apps.grok.bot callback.
-  if (prod) return prod;
-  return forwarded[0] || hostHeader || stripDefaultPort(url.host);
+  return "job-inbox.apps.grok.bot";
 }
 
 export function requestOrigin(request: Request): string {
   const url = new URL(request.url);
   const host = pickPublicHost(request, url);
-  if (!host || /\s/.test(host)) return url.origin.replace(/\/$/, "");
-  const protocol = isLoopback(host) ? "http" : "https";
-  return `${protocol}://${host}`;
+  if (isLoopback(host) || isLoopback(url.host)) {
+    const local = isLoopback(host) ? host : stripDefaultPort(url.host);
+    return `http://${local}`;
+  }
+  if (isGrokAppHost(host)) return `https://${stripDefaultPort(host)}`;
+  return PUBLIC_APP_ORIGIN;
 }
 
 export function oauthCallbackUri(request: Request): string {
-  return `${requestOrigin(request)}/api/auth/google/callback`;
+  const origin = requestOrigin(request);
+  if (origin.startsWith("http://127.0.0.1") || origin.startsWith("http://localhost")) {
+    return `${origin}/api/auth/google/callback`;
+  }
+  return PUBLIC_OAUTH_CALLBACK;
+}
+
+export function requestFromHeaders(headerList: Headers): Request {
+  const proto = (headerList.get("x-forwarded-proto") || "http").split(",")[0]!.trim() || "http";
+  const host = (headerList.get("x-forwarded-host") || headerList.get("host") || "127.0.0.1:3000")
+    .split(",")[0]!
+    .trim();
+  const protocol = proto === "https" ? "https" : "http";
+  return new Request(`${protocol}://${host}/`, { headers: headerList });
 }
 
 export function jsonHeaders(): HeadersInit {
   return { "cache-control": "private, no-store", "content-type": "application/json" };
+}
+
+const HANDOFF_PATH = /^\/(?:\?gmail=[a-z_]+)?$/;
+
+export function appHandoffPath(reason: string): string {
+  const gmail = reason.replace(/[^a-z_]/g, "") || "oauth_error";
+  return `/?gmail=${gmail}`;
+}
+
+export function isAppHandoffPath(path: string): boolean {
+  return HANDOFF_PATH.test(path);
 }
