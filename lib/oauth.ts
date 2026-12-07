@@ -1,7 +1,7 @@
 import { clientId, clientSecret, gmailScope, oauthConfigured } from "./config";
 import { decryptString, encryptString, encryptionConfigured, randomToken, safeEqual, sha256Base64Url } from "./crypto";
 import { sql } from "./db";
-import { requestOrigin } from "./urls";
+import { oauthCallbackUri, requestOrigin } from "./urls";
 
 const STATE_COOKIE = "job_inbox_oauth";
 const COOKIE_MAX_AGE = 600;
@@ -25,7 +25,7 @@ function cookieBase(secure: boolean): string {
 }
 
 export function redirectUri(request: Request): string {
-  return `${requestOrigin(request)}/api/auth/google/callback`;
+  return oauthCallbackUri(request);
 }
 
 export function readOauthCookie(request: Request): StoredOauth | null {
