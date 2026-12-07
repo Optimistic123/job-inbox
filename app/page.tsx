@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import { encryptionConfigured, oauthConfigured } from "../lib/config";
+import { oauthConfigured } from "../lib/config";
+import { encryptionConfigured } from "../lib/crypto";
 import { loadDashboard } from "../lib/dashboard";
 import { startOauth } from "../lib/oauth";
 import { requestFromHeaders } from "../lib/urls";
