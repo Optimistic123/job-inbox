@@ -80,7 +80,7 @@ export function extractSkills(text: string): string[] {
 
 export function extractTitleSignals(title: string): string[] {
   const hay = title.toLowerCase();
-  const signals = RESUME.preferredTitles.filter((preferred) => hay.includes(preferred));
+  const signals: string[] = RESUME.preferredTitles.filter((preferred) => hay.includes(preferred));
   if (/\breact\b/i.test(hay) && !signals.includes("react")) signals.push("react");
   if (/\bgolang\b/i.test(hay) && !signals.includes("golang")) signals.push("golang");
   return signals;
