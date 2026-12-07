@@ -53,14 +53,15 @@ export function startOauth(request: Request): { url: string; cookie: StoredOauth
   const state = randomToken(24);
   const verifier = randomToken(32);
   const challenge = sha256Base64Url(verifier);
+  const id = clientId();
+  if (!id) throw new Error("oauth_unconfigured");
   const params = new URLSearchParams({
-    client_id: clientId(),
+    client_id: id,
     redirect_uri: redirectUri(request),
     response_type: "code",
     scope: gmailScope(),
     access_type: "offline",
-    prompt: "consent",
-    include_granted_scopes: "false",
+    prompt: "select_account consent",
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
