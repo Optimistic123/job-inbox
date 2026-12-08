@@ -1,0 +1,231 @@
+:root {
+  --bg: #07100b;
+  --bg-elev: #101810;
+  --card: #121c14;
+  --line: rgba(214, 228, 196, 0.1);
+  --text: #eef3e6;
+  --muted: #b4c0ab;
+  --lime: #d4f15c;
+  --lime-deep: #c7ea4a;
+  --gold: #e3c36a;
+  --banner: rgba(36, 44, 18, 0.72);
+  --banner-line: rgba(227, 195, 106, 0.28);
+  --reloc: #c9855c;
+  --remote: #9fd7c2;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(1200px 500px at 50% -120px, #142116 0%, var(--bg) 55%);
+  color: var(--text);
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+a { color: inherit; }
+
+.wrap {
+  width: min(920px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 56px 0 80px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px 32px;
+  align-items: start;
+}
+
+.kicker {
+  margin: 0 0 10px;
+  color: var(--lime);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 52px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+
+.lede {
+  max-width: 34rem;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-top: 28px;
+}
+
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--lime-deep);
+  color: #13200b;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.rule {
+  height: 1px;
+  margin: 28px 0 22px;
+  background: var(--line);
+  border: 0;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.banner {
+  border: 1px dashed var(--banner-line);
+  background: var(--banner);
+  color: var(--gold);
+  border-radius: 16px;
+  padding: 13px 16px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px 14px;
+}
+
+.stat span {
+  display: block;
+  color: #9aa894;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stat strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 650;
+}
+
+.jobs { display: grid; gap: 12px; }
+
+.job {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+}
+
+.job h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 24px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.job h2 a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.meta {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: #c5d0bd;
+  font-size: 12px;
+}
+
+.chip-remote { color: var(--remote); border-color: rgba(159, 215, 194, 0.35); }
+.chip-reloc { color: var(--reloc); border-color: rgba(201, 133, 92, 0.4); }
+
+.signals {
+  margin: 14px 0 0;
+  color: #8f9c88;
+  font-size: 13px;
+}
+
+.score {
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--lime);
+  border-radius: 999px;
+  color: var(--lime);
+  font-size: 26px;
+  font-weight: 650;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 24px 8px;
+}
+
+@media (max-width: 720px) {
+  .wrap { width: min(100% - 28px, 920px); padding-top: 28px; }
+  .hero { grid-template-columns: 1fr; gap: 8px; }
+  h1 { font-size: 40px; }
+  .actions { padding-top: 8px; }
+  .stats { grid-template-columns: 1fr; }
+  .job { grid-template-columns: 1fr; }
+  .score { width: 64px; height: 64px; }
+}
