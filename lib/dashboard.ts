@@ -21,7 +21,7 @@ function statsFrom(jobs: DashboardData["jobs"]): DashboardData["stats"] {
 export async function loadDashboard(identity: Identity): Promise<DashboardData> {
   const viewer = viewerLabel(identity);
   const configured = oauthConfigured() && encryptionConfigured();
-  const applications = isVerified(identity) ? await listApplications(identity.sub) : [];
+  const applications = isVerified(identity) ? await listApplications(identity.sub).catch(() => []) : [];
   if (!isVerified(identity)) {
     const jobs = sampleJobs();
     return {
