@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata = {
   title: "Job Inbox — LinkedIn job alerts",
-  description: "Read-only Gmail ingest of LinkedIn job alerts. No scraping. No auto-apply.",
+  description:
+    "Read-only Gmail ingest of LinkedIn job alerts. Rank remote or relocation-abroad roles. Open Easy Apply in your own LinkedIn tab.",
 };
 
 export const dynamic = "force-dynamic";

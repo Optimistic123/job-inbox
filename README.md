@@ -1,8 +1,10 @@
 # Job Inbox
 
-Private dashboard that reads **LinkedIn job-alert mail** from Gmail (OAuth scope `gmail.readonly` only), parses the roles, and ranks them against a fullstack React + Golang profile.
+Private dashboard that reads **LinkedIn job-alert mail** from Gmail (OAuth scope `gmail.readonly` only), ranks roles against a fullstack React + Golang profile, and helps apply from **your own LinkedIn session**.
 
-No Gmail password. No LinkedIn scraping. **No auto-apply.**
+Fit means **remote** or **relocation abroad**. Easy Apply is a one-click open of the LinkedIn job URL in a new tab. Optional cover draft. Log applied after you submit.
+
+No Gmail password. No LinkedIn scraping. No stolen sessions. **No unattended Easy Apply** — LinkedIn has no apply API, and automating login or the Easy Apply form would break their terms.
 
 ## Local preview
 
@@ -12,7 +14,7 @@ npm test
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`. This VM and local dev have no Google secrets, so the UI shows sample jobs parsed from mock LinkedIn alerts. The viewer is simulated.
+Open `http://127.0.0.1:3000`. This VM and local dev have no Google secrets, so the UI shows sample jobs parsed from mock LinkedIn alerts. The viewer is simulated. Applied log uses the local database for that simulated viewer.
 
 ## Published app
 
@@ -31,4 +33,4 @@ Confirm publish as **private**. Then in Google Cloud:
    - `http://127.0.0.1:3000/api/auth/google/callback`
    - `https://<published-host>/api/auth/google/callback`
 
-Open the app → **Connect Gmail** → **Refresh from Gmail**.
+Open the app → **Connect Gmail** → **Refresh from Gmail**. Stay signed into LinkedIn in the browser, then **Easy Apply on LinkedIn**.

@@ -1,3 +1,4 @@
+import { listApplications } from "./applications";
 import { oauthConfigured } from "./config";
 import { encryptionConfigured } from "./crypto";
 import { fetchLinkedInAlertJobs } from "./gmail";
@@ -11,13 +12,16 @@ function statsFrom(jobs: DashboardData["jobs"]): DashboardData["stats"] {
   return {
     roles: jobs.length,
     remote: jobs.filter((job) => job.remote).length,
-    relocation: jobs.filter((job) => job.relocation).length,
+    relocation: jobs.filter((job) => job.relocationAbroad || job.relocation).length,
+    fit: jobs.filter((job) => job.matchesFit).length,
+    applied: jobs.filter((job) => job.appliedAt).length,
   };
 }
 
 export async function loadDashboard(identity: Identity): Promise<DashboardData> {
   const viewer = viewerLabel(identity);
   const configured = oauthConfigured() && encryptionConfigured();
+  const applications = isVerified(identity) ? await listApplications(identity.sub) : [];
   if (!isVerified(identity)) {
     const jobs = sampleJobs();
     return {
@@ -33,7 +37,7 @@ export async function loadDashboard(identity: Identity): Promise<DashboardData> 
   const account = await loadAccount(identity.sub);
   const connected = Boolean(account);
   if (!configured || !connected) {
-    const jobs = sampleJobs();
+    const jobs = sampleJobs(applications);
     let notice: string | null = null;
     if (!oauthConfigured()) {
       notice =
@@ -52,7 +56,7 @@ export async function loadDashboard(identity: Identity): Promise<DashboardData> 
     };
   }
 
-  const jobs = await listStoredJobs(identity.sub);
+  const jobs = await listStoredJobs(identity.sub, applications);
   return {
     viewer,
     gmail: { configured, connected: true, email: account?.email || "" },
